@@ -1,0 +1,174 @@
+425:    <div className="min-h-screen bg-zinc-100 dark:bg-slate-200 font-sans text-zinc-800 dark:text-zinc-800 transition-colors duration-300 relative overflow-x-hidden">
+427:      <div className="absolute top-20 left-10 ambient-glow hidden dark:block opacity-40" />
+428:      <div className="absolute top-[400px] right-10 ambient-glow hidden dark:block opacity-40" style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.05) 0%, rgba(99, 102, 241, 0.03) 50%, rgba(0,0,0,0) 100%)' }} />
+429:      <div className="absolute bottom-20 left-[20%] ambient-glow hidden dark:block opacity-40" style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.04) 0%, rgba(220, 38, 38, 0.02) 60%, rgba(0,0,0,0) 100%)' }} />
+433:        <div className="max-w-7xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+434:          <div className="flex items-center space-x-3">
+435:            <div className="p-2.5 bg-gradient-to-tr from-amber-600 to-amber-500 rounded-none text-zinc-950 shadow-md shadow-amber-500/10">
+438:            <div>
+448:          <div className="flex flex-wrap items-center gap-2.5">
+495:        <div className="flex flex-col lg:flex-row gap-4">
+498:          <div className="flex-1 space-y-4">
+501:            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 relative z-10">
+502:              <div className="premium-card rounded-xl p-3 flex items-center justify-between transition-all duration-300 hover:scale-[1.01]">
+503:                <div className="space-y-0.5">
+507:                <div className="p-2 bg-zinc-50 dark:bg-zinc-50 rounded-lg text-zinc-500 border border-zinc-200">
+512:              <div className="premium-card rounded-xl p-3 flex items-center justify-between transition-all duration-300 hover:scale-[1.01]">
+513:                <div className="space-y-0.5">
+517:                <div className="p-2 bg-emerald-50 dark:bg-emerald-50 rounded-lg text-emerald-600 dark:text-emerald-700 border border-emerald-500/20">
+522:              <div className="premium-card rounded-xl p-3 flex items-center justify-between transition-all duration-300 hover:scale-[1.01]">
+523:                <div className="space-y-0.5">
+527:                <div className="p-2 bg-amber-50 dark:bg-amber-50 rounded-lg text-amber-600 dark:text-amber-600 border border-amber-500/20">
+532:              <div className="premium-card rounded-xl p-3 flex items-center justify-between transition-all duration-300 hover:scale-[1.01]">
+533:                <div className="space-y-0.5">
+539:                <div className={`p-2 rounded-lg border ${baseResults.hourlyValueDrop > 0 ? 'bg-rose-50 text-rose-600 border-rose-500/20' : 'bg-emerald-50 text-emerald-600 border-emerald-500/20'}`}>
+565:              <div className="premium-card rounded-2xl p-5 space-y-6">
+566:                <div className="flex items-center justify-between">
+567:                  <div className="flex items-center space-x-2">
+568:                    <div className="p-1.5 bg-zinc-100 dark:bg-zinc-100 rounded-lg text-zinc-700 dark:text-zinc-800">
+571:                    <div>
+581:                <div className="p-3.5 bg-amber-5/60 dark:bg-amber-50/60 border border-amber-200 dark:border-amber-300 rounded-xl flex items-center justify-between shadow-3xs">
+582:                  <div>
+604:                <div className="space-y-4">
+605:                  <div className="flex items-center justify-between bg-zinc-100 dark:bg-zinc-100 p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-300">
+628:                  <div className="grid grid-cols-2 gap-3">
+629:                    <div>
+633:                      <div className="relative rounded-lg shadow-2xs">
+644:                    <div>
+648:                      <div className="relative rounded-lg shadow-2xs">
+664:                <div className="space-y-4">
+667:                  <div className="grid grid-cols-2 gap-3">
+668:                    <div>
+679:                    <div>
+692:                  <div className="grid grid-cols-2 gap-3">
+693:                    <div>
+697:                      <div className="relative rounded-none">
+708:                    <div>
+723:                  <div className="grid grid-cols-2 gap-3 pt-1">
+724:                    <div>
+735:                    <div>
+754:                <div className="space-y-4">
+756:                  <div>
+784:                    <div className="flex items-center justify-between">
+785:                      <div className="flex items-center space-x-2">
+786:                        <div className="p-1.5 bg-amber-500 rounded-lg text-zinc-950">
+789:                        <div>
+799:                    <div className="space-y-4">
+800:                      <div className="flex items-center justify-between bg-zinc-550/10 p-1 rounded-xl border border-zinc-200 dark:border-zinc-300">
+823:                      <div className="grid grid-cols-2 gap-3">
+824:                        <div>
+828:                          <div className="relative rounded-lg">
+838:                        <div>
+842:                          <div className="relative rounded-lg">
+857:                    <div className="space-y-4">
+860:                      <div className="grid grid-cols-2 gap-3">
+861:                        <div>
+870:                        <div>
+881:                      <div className="grid grid-cols-2 gap-3">
+882:                        <div>
+891:                        <div>
+904:                      <div>
+928:            <div className="bg-gradient-to-r from-zinc-50 via-slate-50 to-zinc-100 border border-zinc-200 text-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm relative overflow-hidden">
+929:              <div className="space-y-1">
+966:                <div className="flex items-start justify-between">
+967:                  <div className="flex items-center space-x-2">
+968:                    <div className="p-1.5 bg-red-100 text-red-700 rounded-lg">
+971:                    <div>
+980:                  <div className="text-[10px] bg-red-100 text-red-800 px-2.5 py-1 rounded-full font-bold">
+985:                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+986:                  <div className="bg-white border border-red-100/80 p-2.5 rounded-xl text-center">
+987:                    <div className="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase">Hourly Drop</div>
+988:                    <div className="text-base font-bold text-red-600 dark:text-red-600 mt-0.5">
+991:                    <div className="text-[8px] text-zinc-400">From ${baseResults.hourlyRate.toFixed(2)}</div>
+994:                  <div className="bg-white border border-red-100/80 p-2.5 rounded-xl text-center">
+995:                    <div className="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase">Extra Unpaid Hrs</div>
+996:                    <div className="text-base font-bold text-zinc-800 dark:text-zinc-850 mt-0.5">
+999:                    <div className="text-[8px] text-zinc-400">Over {periodWeeks} weeks</div>
+1002:                  <div className="bg-white border border-red-100/80 p-2.5 rounded-xl text-center">
+1003:                    <div className="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase">Straight Loss</div>
+1004:                    <div className="text-base font-bold text-red-600 dark:text-red-600 mt-0.5">
+1007:                    <div className="text-[8px] text-zinc-400">At base rate value</div>
+1010:                  <div className="bg-white border border-red-100/80 p-2.5 rounded-xl text-center">
+1011:                    <div className="text-[9px] font-bold text-zinc-400 dark:text-zinc-500 uppercase">Overtime (1.5x) Loss</div>
+1012:                    <div className="text-base font-bold text-red-600 dark:text-red-600 mt-0.5">
+1015:                    <div className="text-[8px] text-zinc-400">Missing value addition</div>
+1039:                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-zinc-200 pb-4">
+1040:                  <div>
+1046:                  <div className="flex items-center gap-2">
+1058:                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+1060:                  <div className="space-y-4">
+1064:                    <div className="space-y-1.5">
+1065:                      <div className="flex justify-between text-xs">
+1067:                        <div className="space-x-2">
+1072:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex">
+1073:                        <div className="h-full bg-zinc-400 transition-all duration-500" style={{ width: `${Math.min(100, (baseResults.grossAnnual / Math.max(1, baseResults.grossAnnual, simResults.grossAnnual)) * 100)}%` }} />
+1075:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex mt-1">
+1076:                        <div className="h-full bg-amber-500 transition-all duration-500" style={{ width: `${Math.min(100, (simResults.grossAnnual / Math.max(1, baseResults.grossAnnual, simResults.grossAnnual)) * 100)}%` }} />
+1081:                    <div className="space-y-1.5">
+1082:                      <div className="flex justify-between text-xs">
+1084:                        <div className="space-x-2">
+1089:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex">
+1090:                        <div className="h-full bg-zinc-400 transition-all duration-500" style={{ width: `${Math.min(100, ((baseResults.totalTaxAnnual + baseResults.totalDeductionsAnnual) / Math.max(1, (baseResults.totalTaxAnnual + baseResults.totalDeductionsAnnual), (simResults.totalTaxAnnual + simResults.totalDeductionsAnnual))) * 100)}%` }} />
+1092:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex mt-1">
+1093:                        <div className="h-full bg-rose-500 transition-all duration-500" style={{ width: `${Math.min(100, ((simResults.totalTaxAnnual + simResults.totalDeductionsAnnual) / Math.max(1, (baseResults.totalTaxAnnual + baseResults.totalDeductionsAnnual), (simResults.totalTaxAnnual + simResults.totalDeductionsAnnual))) * 100)}%` }} />
+1098:                    <div className="space-y-1.5">
+1099:                      <div className="flex justify-between text-xs">
+1101:                        <div className="space-x-2">
+1106:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex">
+1107:                        <div className="h-full bg-zinc-400 transition-all duration-500" style={{ width: `${Math.min(100, (baseResults.netAnnual / Math.max(1, baseResults.netAnnual, simResults.netAnnual)) * 100)}%` }} />
+1109:                      <div className="h-2.5 w-full bg-zinc-100 rounded-full overflow-hidden flex mt-1">
+1110:                        <div className="h-full bg-emerald-500 transition-all duration-500" style={{ width: `${Math.min(100, (simResults.netAnnual / Math.max(1, baseResults.netAnnual, simResults.netAnnual)) * 100)}%` }} />
+1116:                  <div className="flex flex-col justify-between gap-4">
+1117:                    <div className="bg-zinc-50 p-4 rounded-xl border border-zinc-200 flex flex-col justify-center shadow-3xs">
+1119:                      <div className={`text-2xl font-bold mt-1.5 flex items-baseline gap-1 ${simResults.netAnnual - baseResults.netAnnual >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+1131:                    <div className="grid grid-cols-2 gap-3">
+1132:                      <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-200 text-center">
+1139:                      <div className="bg-zinc-50 p-3 rounded-xl border border-zinc-200 text-center">
+1153:            <div className="premium-card rounded-2xl p-5 space-y-4">
+1154:              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between border-b border-zinc-100 dark:border-zinc-200 pb-2.5 gap-2">
+1155:                <div>
+1172:                <div className="bg-amber-50/50 border border-amber-200/40 rounded-xl p-3 text-xs text-amber-900">
+1177:              <div className="overflow-x-auto">
+1325:            <div className="premium-card rounded-2xl p-5 space-y-4">
+1326:              <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-200 pb-2.5">
+1327:                <div>
+1333:              <div className="overflow-x-auto">
+1383:            <div className="premium-card rounded-2xl p-5 space-y-4">
+1384:              <div>
+1390:              <div className="space-y-1.5 pt-1">
+1391:                <div className="w-full h-8 rounded-xl overflow-hidden flex shadow-2xs border border-zinc-200">
+1393:                    <div 
+1402:                    <div 
+1411:                    <div 
+1422:                <div className="flex flex-wrap items-center gap-4 text-[11px] pt-1.5 text-zinc-550">
+1423:                  <div className="flex items-center space-x-1.5">
+1427:                  <div className="flex items-center space-x-1.5">
+1431:                  <div className="flex items-center space-x-1.5">
+1450:        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+1451:          <div className="flex items-center gap-1.5">
+1455:          <div className="flex items-center gap-4 text-zinc-500">
+1464:          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+1482:              <div className="p-5 border-b border-zinc-150 flex items-center justify-between bg-zinc-50/50">
+1483:                <div className="flex items-center gap-2">
+1484:                  <div className="p-1.5 bg-amber-50 rounded-xl text-amber-600">
+1487:                  <div>
+1501:              <div className="p-5 overflow-y-auto space-y-4">
+1503:                <div className="space-y-3">
+1506:                  <div className="grid grid-cols-2 gap-3">
+1507:                    <div>
+1523:                    <div>
+1542:                <div className="space-y-3">
+1545:                  <div className="grid grid-cols-3 gap-2.5">
+1546:                    <div>
+1560:                    <div>
+1574:                    <div>
+1591:                <div className="space-y-3">
+1594:                  <div className="grid grid-cols-3 gap-2.5">
+1595:                    <div>
+1611:                    <div>
+1627:                    <div>
+1646:                <div className="grid grid-cols-2 gap-3">
+1647:                  <div>
+1662:                  <div>
+1684:              <div className="p-4 border-t border-zinc-150 flex items-center justify-between bg-zinc-50/50">
+1695:                <div className="flex gap-2">

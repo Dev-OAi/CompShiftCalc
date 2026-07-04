@@ -1,0 +1,6 @@
+{
+  "name": "Shift & Salary Compensation Calculator",
+  "description": "An intuitive paycheck, tax, and shift-timing calculator with scenario building, market comparison, and PDF export reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
