@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { CalculationResult, SalaryConfig, ShiftConfig, TaxConfig } from '../types';
 
 export function exportCalculationToPDF(
@@ -13,7 +14,8 @@ export function exportCalculationToPDF(
     shift: ShiftConfig;
     tax: TaxConfig;
     results: CalculationResult;
-  }
+  },
+  chartImage?: string | null
 ) {
   const doc = new jsPDF({
     orientation: 'portrait',
@@ -22,9 +24,9 @@ export function exportCalculationToPDF(
   });
 
   // Color Palette - Slate / Indigo Professional
-  const primaryColor = [15, 23, 42]; // dark slate #0f172a
-  const accentColor = [79, 70, 229]; // indigo #4f46e5
-  const lightGrey = [248, 250, 252]; // off-white #f8fafc
+  const primaryColor: [number, number, number] = [15, 23, 42]; // dark slate #0f172a
+  const accentColor: [number, number, number] = [79, 70, 229]; // indigo #4f46e5
+  const lightGrey: [number, number, number] = [248, 250, 252]; // off-white #f8fafc
   const borderGrey = [226, 232, 240]; // border #e2e8f0
   const textGrey = [100, 116, 139]; // text slate #64748b
 
@@ -102,12 +104,12 @@ export function exportCalculationToPDF(
     ['Uncompensated / OT weekly', `${results.extraWeeklyHours.toFixed(2)} hours`, comparisonScenario ? `${comparisonScenario.results.extraWeeklyHours.toFixed(2)} hours` : '-'],
   ];
 
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: currentY,
     head: configHeaders,
     body: configBody,
     theme: 'striped',
-    headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+    headStyles: { fillColor: primaryColor, textColor: [255, 255, 255] as [number, number, number], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: lightGrey },
     margin: { left: 15, right: 15 },
     styles: { fontSize: 9, cellPadding: 3 },
@@ -150,18 +152,35 @@ export function exportCalculationToPDF(
     ]
   ];
 
-  (doc as any).autoTable({
+  autoTable(doc, {
     startY: currentY,
     head: earningsHeaders,
     body: earningsBody,
     theme: 'striped',
-    headStyles: { fillColor: accentColor, textColor: [255, 255, 255], fontStyle: 'bold' },
+    headStyles: { fillColor: accentColor, textColor: [255, 255, 255] as [number, number, number], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: lightGrey },
     margin: { left: 15, right: 15 },
     styles: { fontSize: 9, cellPadding: 3.5 },
   });
 
   currentY = (doc as any).lastAutoTable.finalY + 10;
+
+  // Render Multi-Angle Compensation Chart
+  if (chartImage) {
+    const chartHeightVal = (pageWidth - 30) * 0.4375;
+    if (currentY + chartHeightVal + 15 > pageHeight - 15) {
+      doc.addPage();
+      drawHeader();
+    }
+    
+    drawSectionTitle('Multi-Angle Compensation Visual Analysis');
+    try {
+      doc.addImage(chartImage, 'PNG', 15, currentY, pageWidth - 30, chartHeightVal);
+      currentY += chartHeightVal + 12;
+    } catch (e) {
+      console.error("Failed to add chart image to PDF", e);
+    }
+  }
 
   // Section 3: Extra uncompensated hours (Gain/Loss Analysis) if Salaried
   if (salary.mode === 'salaried' && results.extraWeeklyHours > 0) {
@@ -216,17 +235,17 @@ export function exportCalculationToPDF(
       ['Net Take-Home (Weekly)', `$${results.netWeekly.toFixed(2)}`, `$${comparisonScenario.results.netWeekly.toFixed(2)}`, formatVariance(varWeekly)],
     ];
 
-    (doc as any).autoTable({
+    autoTable(doc, {
       startY: currentY,
       head: compHeaders,
       body: compBody,
       theme: 'striped',
-      headStyles: { fillColor: [51, 65, 85], textColor: [255, 255, 255], fontStyle: 'bold' },
+      headStyles: { fillColor: [51, 65, 85] as [number, number, number], textColor: [255, 255, 255] as [number, number, number], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: lightGrey },
       margin: { left: 15, right: 15 },
       styles: { fontSize: 9, cellPadding: 3.5 },
       columnStyles: {
-        3: { fontStyle: 'bold', textColor: varAnnual >= 0 ? [21, 128, 61] : [185, 28, 28] } // green vs red
+        3: { fontStyle: 'bold', textColor: (varAnnual >= 0 ? [21, 128, 61] : [185, 28, 28]) as [number, number, number] } // green vs red
       }
     });
 

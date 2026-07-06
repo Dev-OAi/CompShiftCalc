@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo, useEffect, MouseEvent, TouchEvent } from 'react';
-import { Clock, TrendingDown, DollarSign, Info, ArrowRightLeft, Sparkles, Percent } from 'lucide-react';
+import { Clock, TrendingDown, DollarSign, Info, ArrowRightLeft, Sparkles, Percent, Layers } from 'lucide-react';
 import { CalculationResult, SalaryConfig, ShiftConfig } from '../types';
 import { formatTimeTo12Hour } from '../utils/calculator';
 
@@ -17,6 +17,8 @@ interface WageErosionAnalyzerProps {
   onUpdateSalary?: (type: 'annual' | 'hourly', value: number) => void;
   onUpdateSimSalary?: (type: 'annual' | 'hourly', value: number) => void;
   colors?: import('../types').ChartColors;
+  isSidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 export default function WageErosionAnalyzer({
@@ -33,9 +35,12 @@ export default function WageErosionAnalyzer({
   onUpdateSalary,
   onUpdateSimSalary,
   colors,
+  isSidebarOpen,
+  onToggleSidebar,
 }: WageErosionAnalyzerProps) {
   const [useAppInputs, setUseAppInputs] = useState(true);
   const chartCols = colors || { baseline: "#10b981", extended: "#f43f5e", trend1: "#0284c7", trend2: "#d97706" };
+
   const [activeChart, setActiveChart] = useState<'erosion-curve' | 'worth-gap' | 'cumulative-loss' | 'yearly-comp'>('erosion-curve');
   
   // Local states for custom analyzer input overrides (used if "Custom Simulation" is toggled)
@@ -55,6 +60,16 @@ export default function WageErosionAnalyzer({
     setLocalDays(shift.workDaysPerWeek !== undefined ? shift.workDaysPerWeek : 5);
   }, [salary.hourlyRate, shift.shiftIn, shift.shiftOut, shift.mealBreak, shift.workDaysPerWeek]);
 
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   const containerRef = useRef<SVGSVGElement | null>(null);
   const [hoveredPoint, setHoveredPoint] = useState<{
     hours: number;
@@ -62,6 +77,63 @@ export default function WageErosionAnalyzer({
     x: number;
     y: number;
   } | null>(null);
+
+  // Expose function on window for parent App component to retrieve the SVG as a base64 PNG image
+  useEffect(() => {
+    (window as any).__getChartImage = async () => {
+      if (!containerRef.current) return null;
+      try {
+        const svgElement = containerRef.current;
+        const clonedSvg = svgElement.cloneNode(true) as SVGSVGElement;
+        
+        clonedSvg.setAttribute('width', '800');
+        clonedSvg.setAttribute('height', '350');
+        
+        const rectSvg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        rectSvg.setAttribute('width', '100%');
+        rectSvg.setAttribute('height', '100%');
+        rectSvg.setAttribute('fill', '#f9fafb');
+        clonedSvg.insertBefore(rectSvg, clonedSvg.firstChild);
+
+        const svgString = new XMLSerializer().serializeToString(clonedSvg);
+        const svgBlob = new Blob([svgString], { type: 'image/svg+xml;charset=utf-8' });
+        const winURL = window.URL || (window as any).webkitURL;
+        const blobURL = winURL.createObjectURL(svgBlob);
+        
+        return new Promise<string | null>((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1600;
+            canvas.height = 700;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#f9fafb';
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              const dataUrl = canvas.toDataURL('image/png');
+              winURL.revokeObjectURL(blobURL);
+              resolve(dataUrl);
+            } else {
+              winURL.revokeObjectURL(blobURL);
+              resolve(null);
+            }
+          };
+          img.onerror = () => {
+            winURL.revokeObjectURL(blobURL);
+            resolve(null);
+          };
+          img.src = blobURL;
+        });
+      } catch (e) {
+        console.error("Failed to generate SVG image", e);
+        return null;
+      }
+    };
+    return () => {
+      delete (window as any).__getChartImage;
+    };
+  }, [activeChart, colors, salary, shift, baseResults, simSalary, simShift, simResults, simulationActive, periodWeeks, isMobile]);
 
   // Parse time input to hours
   const parseLocalTime = (t: string) => {
@@ -342,12 +414,12 @@ export default function WageErosionAnalyzer({
   }, [config, activeChart, periodWeeks, analysis, shift.standardWeeklyHours, salary.mode, salary.annualSalary]);
 
   // Dimensions
-  const svgWidth = 400;
-  const svgHeight = 175;
-  const paddingLeft = 48;
-  const paddingRight = 15;
-  const paddingTop = 20;
-  const paddingBottom = 30;
+  const svgWidth = isMobile ? 400 : 800;
+  const svgHeight = isMobile ? 250 : 350;
+  const paddingLeft = isMobile ? 55 : 70;
+  const paddingRight = isMobile ? 15 : 25;
+  const paddingTop = isMobile ? 25 : 30;
+  const paddingBottom = isMobile ? 35 : 45;
 
   const chartWidth = svgWidth - paddingLeft - paddingRight;
   const chartHeight = svgHeight - paddingTop - paddingBottom;
@@ -575,7 +647,20 @@ export default function WageErosionAnalyzer({
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-zinc-800 uppercase tracking-wider font-display">Multi-Angle Compensation Charts</h4>
-          <p className="text-[12px] text-zinc-400 font-medium italic">Hover over the curves to inspect calculations</p>
+          {onToggleSidebar && (
+            <button
+              onClick={onToggleSidebar}
+              className={`flex items-center gap-1.5 px-3 py-1.5 border text-[11px] font-bold tracking-tight rounded-none transition-all shadow-3xs cursor-pointer hover:scale-105 active:scale-95 ${
+                isSidebarOpen
+                  ? 'bg-amber-500 border-amber-500 text-zinc-950 font-extrabold'
+                  : 'bg-white border-zinc-200 text-zinc-600 hover:text-zinc-950'
+              }`}
+              title="Toggle Right Inputs Sidebar"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>{isSidebarOpen ? 'Close Settings' : 'Expand Settings'}</span>
+            </button>
+          )}
         </div>
 
         <div className="space-y-3">
@@ -774,7 +859,7 @@ export default function WageErosionAnalyzer({
                         x={paddingLeft - 8}
                         y={yPos + 4}
                         fill="#52525b"
-                        fontSize="16"
+                        fontSize={isMobile ? "13" : "11"}
                         fontFamily="monospace"
                         fontWeight="600"
                         textAnchor="end"
@@ -802,9 +887,9 @@ export default function WageErosionAnalyzer({
                       />
                       <text
                         x={xPos}
-                        y={svgHeight - paddingBottom + 16}
+                        y={svgHeight - paddingBottom + (isMobile ? 14 : 16)}
                         fill="#52525b"
-                        fontSize="16"
+                        fontSize={isMobile ? "13" : "11"}
                         fontFamily="monospace"
                         fontWeight="600"
                         textAnchor="middle"
@@ -832,7 +917,7 @@ export default function WageErosionAnalyzer({
                       x={scaleX(shift.standardWeeklyHours || 40) + 4}
                       y={svgHeight - paddingBottom - 8}
                       fill="#047857"
-                      fontSize="16"
+                      fontSize={isMobile ? "12" : "11"}
                       fontWeight="bold"
                       fontFamily="sans-serif"
                     >
@@ -870,22 +955,26 @@ export default function WageErosionAnalyzer({
                     <line x1={scaleX(config.baseHours)} y1={scaleY(analysis.baseEffectiveRate)} x2={scaleX(config.baseHours)} y2={svgHeight - paddingBottom} stroke={chartCols.baseline} strokeDasharray="3 3" strokeOpacity="0.5" />
                     <line x1={paddingLeft} y1={scaleY(analysis.baseEffectiveRate)} x2={scaleX(config.baseHours)} y2={scaleY(analysis.baseEffectiveRate)} stroke={chartCols.baseline} strokeDasharray="3 3" strokeOpacity="0.5" />
                     
-                    {/* Y-axis left label popout */}
-                    <g transform={`translate(${paddingLeft - 42}, ${scaleY(analysis.baseEffectiveRate) - 7})`}>
-                      <rect width="38" height="14" rx="3" fill={chartCols.baseline} />
-                      <text x="19" y="10" fill="#ffffff" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                     {/* Y-axis left label popout */}
+                    <g transform={isMobile 
+                      ? `translate(${paddingLeft - 44}, ${scaleY(analysis.baseEffectiveRate) - 7})`
+                      : `translate(${paddingLeft - 56}, ${scaleY(analysis.baseEffectiveRate) - 9})`}>
+                      <rect width={isMobile ? "40" : "52"} height={isMobile ? "14" : "18"} rx="3" fill={chartCols.baseline} />
+                      <text x={isMobile ? "20" : "26"} y={isMobile ? "10" : "13"} fill="#ffffff" fontSize={isMobile ? "8.5" : "10"} fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                         {fCur(analysis.baseEffectiveRate)}
                       </text>
                     </g>
                     {/* X-axis bottom label popout */}
-                    <g transform={`translate(${scaleX(config.baseHours) - 19}, ${svgHeight - paddingBottom + 2})`}>
-                      <rect width="38" height="14" rx="3" fill={chartCols.baseline} />
-                      <text x="19" y="10" fill="#ffffff" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                    <g transform={isMobile
+                      ? `translate(${scaleX(config.baseHours) - 19}, ${svgHeight - paddingBottom + 2})`
+                      : `translate(${scaleX(config.baseHours) - 24}, ${svgHeight - paddingBottom + 2})`}>
+                      <rect width={isMobile ? "38" : "48"} height={isMobile ? "14" : "16"} rx="3" fill={chartCols.baseline} />
+                      <text x={isMobile ? "19" : "24"} y={isMobile ? "10" : "12"} fill="#ffffff" fontSize={isMobile ? "8.5" : "10"} fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                         {config.baseHours.toFixed(1)}h
                       </text>
                     </g>
 
-                    <text x={scaleX(config.baseHours) + 5} y={scaleY(analysis.baseEffectiveRate) - 5} fill={chartCols.baseline} fontSize="13" fontWeight="bold">
+                    <text x={scaleX(config.baseHours) + 5} y={scaleY(analysis.baseEffectiveRate) - 5} fill={chartCols.baseline} fontSize={isMobile ? "11" : "11"} fontWeight="bold">
                       {fCur(analysis.baseEffectiveRate)} | {config.baseHours.toFixed(1)}h
                     </text>
 
@@ -904,21 +993,25 @@ export default function WageErosionAnalyzer({
                     <line x1={paddingLeft} y1={scaleY(analysis.extEffectiveRate)} x2={scaleX(config.extendedHours)} y2={scaleY(analysis.extEffectiveRate)} stroke={chartCols.extended} strokeDasharray="3 3" strokeOpacity="0.5" />
                     
                     {/* Y-axis left label popout */}
-                    <g transform={`translate(${paddingLeft - 42}, ${scaleY(analysis.extEffectiveRate) - 7})`}>
-                      <rect width="38" height="14" rx="3" fill={chartCols.extended} />
-                      <text x="19" y="10" fill="#ffffff" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                    <g transform={isMobile
+                      ? `translate(${paddingLeft - 44}, ${scaleY(analysis.extEffectiveRate) - 7})`
+                      : `translate(${paddingLeft - 56}, ${scaleY(analysis.extEffectiveRate) - 9})`}>
+                      <rect width={isMobile ? "40" : "52"} height={isMobile ? "14" : "18"} rx="3" fill={chartCols.extended} />
+                      <text x={isMobile ? "20" : "26"} y={isMobile ? "10" : "13"} fill="#ffffff" fontSize={isMobile ? "8.5" : "10"} fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                         {fCur(analysis.extEffectiveRate)}
                       </text>
                     </g>
                     {/* X-axis bottom label popout */}
-                    <g transform={`translate(${scaleX(config.extendedHours) - 19}, ${svgHeight - paddingBottom + 2})`}>
-                      <rect width="38" height="14" rx="3" fill={chartCols.extended} />
-                      <text x="19" y="10" fill="#ffffff" fontSize="9" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                    <g transform={isMobile
+                      ? `translate(${scaleX(config.extendedHours) - 19}, ${svgHeight - paddingBottom + 2})`
+                      : `translate(${scaleX(config.extendedHours) - 24}, ${svgHeight - paddingBottom + 2})`}>
+                      <rect width={isMobile ? "38" : "48"} height={isMobile ? "14" : "16"} rx="3" fill={chartCols.extended} />
+                      <text x={isMobile ? "19" : "24"} y={isMobile ? "10" : "12"} fill="#ffffff" fontSize={isMobile ? "8.5" : "10"} fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                         {config.extendedHours.toFixed(1)}h
                       </text>
                     </g>
 
-                    <text x={scaleX(config.extendedHours) + 5} y={scaleY(analysis.extEffectiveRate) - 5} fill={chartCols.extended} fontSize="13" fontWeight="bold">
+                    <text x={scaleX(config.extendedHours) + 5} y={scaleY(analysis.extEffectiveRate) - 5} fill={chartCols.extended} fontSize={isMobile ? "11" : "11"} fontWeight="bold">
                       {fCur(analysis.extEffectiveRate)} | {config.extendedHours.toFixed(1)}h
                     </text>
                   </>
@@ -1195,9 +1288,9 @@ export default function WageErosionAnalyzer({
                 {/* Labels */}
                 <text
                   x={svgWidth / 2 + paddingLeft / 2}
-                  y={svgHeight - 4}
+                  y={svgHeight - (isMobile ? 4 : 6)}
                   fill="#3f3f46"
-                  fontSize="9.5"
+                  fontSize={isMobile ? "12" : "11"}
                   fontWeight="600"
                   textAnchor="middle"
                 >
@@ -1205,13 +1298,13 @@ export default function WageErosionAnalyzer({
                 </text>
 
                 <text
-                  x="12"
-                  y={svgHeight / 2 - 10}
+                  x={isMobile ? "12" : "18"}
+                  y={svgHeight / 2}
                   fill="#3f3f46"
-                  fontSize="9.5"
+                  fontSize={isMobile ? "12" : "11"}
                   fontWeight="600"
                   textAnchor="middle"
-                  transform={`rotate(-90 12 ${svgHeight / 2 - 10})`}
+                  transform={`rotate(-90 ${isMobile ? 12 : 18} ${svgHeight / 2})`}
                 >
                   {activeChartData.yLabel}
                 </text>
@@ -1244,9 +1337,9 @@ export default function WageErosionAnalyzer({
                     />
 
                     {/* Y-axis moving label badge */}
-                    <g transform={`translate(${paddingLeft - 42}, ${Math.max(paddingTop, Math.min(svgHeight - paddingBottom - 14, hoveredPoint.y - 7))})`}>
-                      <rect width="38" height="14" rx="3" fill="#374151" />
-                      <text x="19" y="10" fill="#ffffff" fontSize="8" fontWeight="bold" textAnchor="middle" fontFamily="monospace">
+                    <g transform={`translate(${isMobile ? paddingLeft - 44 : paddingLeft - 56}, ${Math.max(paddingTop, Math.min(svgHeight - paddingBottom - (isMobile ? 14 : 18), hoveredPoint.y - (isMobile ? 7 : 9)))})`}>
+                      <rect width={isMobile ? "40" : "52"} height={isMobile ? "14" : "18"} rx="3" fill="#374151" />
+                      <text x={isMobile ? "20" : "26"} y={isMobile ? "10" : "13"} fill="#ffffff" fontSize={isMobile ? "8" : "10"} fontWeight="bold" textAnchor="middle" fontFamily="monospace">
                         {activeChart === 'yearly-comp' 
                           ? `$${Math.round(scaleYInverse(hoveredPoint.y) / 1000)}k`
                           : activeChart === 'erosion-curve'
@@ -1274,10 +1367,13 @@ export default function WageErosionAnalyzer({
                     />
 
                     {/* Tooltip Card inside SVG */}
-                    <g transform={`translate(${hoveredPoint.x > svgWidth - 150 ? hoveredPoint.x - 155 : hoveredPoint.x + 10}, ${hoveredPoint.y > svgHeight - 90 ? hoveredPoint.y - 75 : hoveredPoint.y - 10})`}>
+                    <g transform={isMobile
+                      ? `translate(${hoveredPoint.x > svgWidth - 160 ? hoveredPoint.x - 165 : hoveredPoint.x + 10}, ${hoveredPoint.y > svgHeight - 80 ? hoveredPoint.y - 75 : hoveredPoint.y - 10})`
+                      : `translate(${hoveredPoint.x > svgWidth - 190 ? hoveredPoint.x - 195 : hoveredPoint.x + 15}, ${hoveredPoint.y > svgHeight - 90 ? hoveredPoint.y - 85 : hoveredPoint.y - 10})`
+                    }>
                       <rect
-                        width="145"
-                        height="68"
+                        width={isMobile ? "150" : "180"}
+                        height={isMobile ? "70" : "80"}
                         rx="6"
                         fill="#ffffff"
                         stroke="#cbd5e1"
@@ -1286,68 +1382,68 @@ export default function WageErosionAnalyzer({
                       />
                       {activeChart === 'erosion-curve' && (
                         <>
-                          <text x="8" y="16" fill="#0f172a" fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "16" : "18"} fill="#0f172a" fontSize={isMobile ? "10.5" : "11.5"} fontWeight="bold">
                             {hoveredPoint.hours.toFixed(1)} hrs worked/wk
                           </text>
-                          <text x="8" y="32" fill="#b45309" fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "32" : "36"} fill="#b45309" fontSize={isMobile ? "10" : "11"} fontWeight="bold">
                             Rate: ${hoveredPoint.rate.toFixed(2)}/hr
                           </text>
-                          <text x="8" y="46" fill="#e11d48" fontSize="9" fontWeight="bold">
+                          <text x="8" y={isMobile ? "46" : "52"} fill="#e11d48" fontSize={isMobile ? "9.5" : "10.5"} fontWeight="bold">
                             {salary.mode === 'hourly' ? 'Premium' : 'Erosion'}: {salary.mode === 'hourly' ? '+' : '-'}${Math.abs(config.baseRate - hoveredPoint.rate).toFixed(2)}/hr
                           </text>
-                          <text x="8" y="58" fill="#64748b" fontSize="8" fontStyle="italic" fontWeight="500">
+                          <text x="8" y={isMobile ? "58" : "66"} fill="#64748b" fontSize={isMobile ? "8.5" : "9"} fontStyle="italic" fontWeight="500">
                             {salary.mode === 'hourly' ? 'Base Standard Pay' : 'Salary Kept Constant'}: ${salary.mode === 'hourly' ? fCur0(hoveredPoint.hours * config.baseRate) : fCur0(config.weeklyPay)}/wk
                           </text>
                         </>
                       )}
                       {activeChart === 'worth-gap' && (
                         <>
-                          <text x="8" y="16" fill="#0f172a" fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "16" : "18"} fill="#0f172a" fontSize={isMobile ? "10.5" : "11.5"} fontWeight="bold">
                             {hoveredPoint.hours.toFixed(1)} hrs worked/wk
                           </text>
-                          <text x="8" y="32" fill={chartCols.baseline} fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "32" : "36"} fill={chartCols.baseline} fontSize={isMobile ? "10" : "11"} fontWeight="bold">
                             Worth of Time: ${hoveredPoint.rate.toFixed(2)}/wk
                           </text>
-                          <text x="8" y="46" fill={chartCols.trend1} fontSize="9" fontWeight="bold">
+                          <text x="8" y={isMobile ? "46" : "52"} fill={chartCols.trend1} fontSize={isMobile ? "9.5" : "10.5"} fontWeight="bold">
                             {salary.mode === 'hourly' ? 'Straight Time' : 'Actual Paid'}: ${salary.mode === 'hourly' ? (hoveredPoint.hours * config.baseRate).toFixed(2) : config.weeklyPay.toFixed(2)}/wk
                           </text>
-                          <text x="8" y="58" fill="#e11d48" fontSize="8.5" fontWeight="bold">
+                          <text x="8" y={isMobile ? "58" : "66"} fill="#e11d48" fontSize={isMobile ? "8.5" : "9"} fontWeight="bold">
                             {hoveredPoint.hours > (shift.standardWeeklyHours || 40)
-                              ? `{salary.mode === 'hourly' ? 'OT Premium' : 'Unpaid Deficit'}: {salary.mode === 'hourly' ? '+' : '-'}${fCur(Math.abs(hoveredPoint.rate - (salary.mode === 'hourly' ? hoveredPoint.hours * config.baseRate : config.weeklyPay)))}/wk`
+                              ? `${salary.mode === 'hourly' ? 'OT Premium' : 'Unpaid Deficit'}: ${salary.mode === 'hourly' ? '+' : '-'}${fCur(Math.abs(hoveredPoint.rate - (salary.mode === 'hourly' ? hoveredPoint.hours * config.baseRate : config.weeklyPay)))}/wk`
                               : 'Within Standard Contract'}
                           </text>
                         </>
                       )}
                       {activeChart === 'yearly-comp' && (
                         <>
-                          <text x="8" y="16" fill="#0f172a" fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "16" : "18"} fill="#0f172a" fontSize={isMobile ? "10.5" : "11.5"} fontWeight="bold">
                             {hoveredPoint.hours.toFixed(1)} hrs worked/wk
                           </text>
-                          <text x="8" y="32" fill={chartCols.baseline} fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "32" : "36"} fill={chartCols.baseline} fontSize={isMobile ? "10" : "11"} fontWeight="bold">
                             Worth: ${Math.round(hoveredPoint.rate).toLocaleString()}/yr
                           </text>
-                          <text x="8" y="46" fill={chartCols.trend1} fontSize="9" fontWeight="bold">
+                          <text x="8" y={isMobile ? "46" : "52"} fill={chartCols.trend1} fontSize={isMobile ? "9.5" : "10.5"} fontWeight="bold">
                             {salary.mode === 'hourly' ? 'Base Annual Equivalent' : 'Actual Paid'}: ${Math.round(activeChartData.flatSalary).toLocaleString()}/yr
                           </text>
-                          <text x="8" y="58" fill="#e11d48" fontSize="8.5" fontWeight="bold">
+                          <text x="8" y={isMobile ? "58" : "66"} fill="#e11d48" fontSize={isMobile ? "8.5" : "9"} fontWeight="bold">
                             {hoveredPoint.hours > (shift.standardWeeklyHours || 40)
-                              ? `{salary.mode === 'hourly' ? 'Extra Premium' : 'Worth Gap'}: {salary.mode === 'hourly' ? '+' : '-'}${fCur0(Math.abs(hoveredPoint.rate - activeChartData.flatSalary))}/yr`
+                              ? `${salary.mode === 'hourly' ? 'Extra Premium' : 'Worth Gap'}: ${salary.mode === 'hourly' ? '+' : '-'}${fCur0(Math.abs(hoveredPoint.rate - activeChartData.flatSalary))}/yr`
                               : 'Within Standard Contract'}
                           </text>
                         </>
                       )}
                       {activeChart === 'cumulative-loss' && (
                         <>
-                          <text x="8" y="16" fill="#0f172a" fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "16" : "18"} fill="#0f172a" fontSize={isMobile ? "10.5" : "11.5"} fontWeight="bold">
                             Week {hoveredPoint.hours} of Evaluation
                           </text>
-                          <text x="8" y="32" fill={chartCols.extended} fontSize="10" fontWeight="bold">
+                          <text x="8" y={isMobile ? "32" : "36"} fill={chartCols.extended} fontSize={isMobile ? "10" : "11"} fontWeight="bold">
                             OT Value Lost: ${hoveredPoint.rate.toFixed(0)}
                           </text>
-                          <text x="8" y="46" fill={chartCols.trend2} fontSize="9" fontWeight="bold">
+                          <text x="8" y={isMobile ? "46" : "52"} fill={chartCols.trend2} fontSize={isMobile ? "9.5" : "10.5"} fontWeight="bold">
                             Straight-Value Loss: ${(hoveredPoint.hours * analysis.weeklyStraightLoss).toFixed(0)}
                           </text>
-                          <text x="8" y="58" fill="#64748b" fontSize="8" fontStyle="italic" fontWeight="500">
+                          <text x="8" y={isMobile ? "58" : "66"} fill="#64748b" fontSize={isMobile ? "8.5" : "9"} fontStyle="italic" fontWeight="500">
                             {isDeficit ? 'Loss of ' : 'Gaining '}{Math.abs(analysis.weeklyHoursLost).toFixed(1)} hrs/wk {isDeficit ? 'unpaid' : 'extra'}
                           </text>
                         </>

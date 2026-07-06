@@ -74,6 +74,18 @@ export default function App() {
   // --- Settings Page Modal Open State ---
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [isLeftSidebarOpen, setIsLeftSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobile(window.innerWidth < 1024);
+    };
+    handleResize();
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const chartColors = useMemo(() => ({
     baseline: customDefaults?.chartColors?.baseline || '#10b981',
@@ -400,23 +412,383 @@ export default function App() {
     setSimulationActive(true);
   };
 
-  const handleExportPDF = () => {
-    const title = 'Compensation & Shift Analysis Report';
-    exportCalculationToPDF(
-      title,
-      salary,
-      shift,
-      tax,
-      baseResults,
-      simulationActive
-        ? {
-            name: 'Simulation Scenario',
-            salary: simSalary,
-            shift: simShift,
-            tax: simTax,
-            results: simResults,
-          }
-        : undefined
+  const handleExportPDF = async () => {
+    setIsGeneratingPDF(true);
+    let chartImage: string | null = null;
+    try {
+      if ((window as any).__getChartImage) {
+        chartImage = await (window as any).__getChartImage();
+      }
+    } catch (e) {
+      console.error("Failed to retrieve chart image for PDF:", e);
+    }
+
+    try {
+      const title = 'Compensation & Shift Analysis Report';
+      exportCalculationToPDF(
+        title,
+        salary,
+        shift,
+        tax,
+        baseResults,
+        simulationActive
+          ? {
+              name: 'Simulation Scenario',
+              salary: simSalary,
+              shift: simShift,
+              tax: simTax,
+              results: simResults,
+            }
+          : undefined,
+        chartImage
+      );
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
+
+  const renderRightSidebarContents = () => {
+    return (
+      <div className="space-y-4">
+        {/* Base Configuration Card */}
+        <div className="premium-card rounded-2xl p-5 space-y-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="p-1.5 bg-zinc-100 dark:bg-zinc-100 rounded-lg text-zinc-700 dark:text-zinc-800">
+                <Settings className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="font-display font-semibold text-zinc-900 dark:text-zinc-900 text-sm">
+                  Baseline Scenario Setup
+                </h2>
+                <p className="text-xs text-zinc-500">Configure core contract salary and timings</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Salary details */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between bg-zinc-100 dark:bg-zinc-100 p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-300">
+              <button
+                onClick={() => setSalary({ ...salary, mode: 'salaried' })}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                  salary.mode === 'salaried'
+                    ? 'bg-white dark:bg-white text-amber-550 dark:text-amber-700 shadow-2xs'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                Salaried (Fixed)
+              </button>
+              <button
+                onClick={() => setSalary({ ...salary, mode: 'hourly' })}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                  salary.mode === 'hourly'
+                    ? 'bg-white dark:bg-white text-amber-550 dark:text-amber-700 shadow-2xs'
+                    : 'text-zinc-500 hover:text-zinc-800'
+                }`}
+              >
+                Hourly Wage Rate
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-700 mb-1">
+                  Annual Gross Salary
+                </label>
+                <div className="relative rounded-lg shadow-2xs">
+                  <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-[11px] font-medium">$</span>
+                  <input
+                    type="number"
+                    value={salary.annualSalary || ''}
+                    onChange={(e) => updateBaseSalary('annual', Number(e.target.value))}
+                    className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
+                    placeholder="41600"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-700 mb-1">
+                  Hourly Salary Rate
+                </label>
+                <div className="relative rounded-lg shadow-2xs">
+                  <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-[11px] font-medium">$</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={salary.hourlyRate || ''}
+                    onChange={(e) => updateBaseSalary('hourly', Number(e.target.value))}
+                    className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
+                    placeholder="20.00"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Shift timing settings */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Shift Timings</h4>
+            
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  Shift In ({formatTimeTo12h(shift.shiftIn)})
+                </label>
+                <input
+                  type="time"
+                  value={shift.shiftIn}
+                  onChange={(e) => setShift({ ...shift, shiftIn: e.target.value })}
+                  className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  Shift Out ({formatTimeTo12h(shift.shiftOut)})
+                </label>
+                <input
+                  type="time"
+                  value={shift.shiftOut}
+                  onChange={(e) => setShift({ ...shift, shiftOut: e.target.value })}
+                  className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  Meal Break (unpaid)
+                </label>
+                <div className="relative rounded-none">
+                  <input
+                    type="number"
+                    value={shift.mealBreak}
+                    onChange={(e) => setShift({ ...shift, mealBreak: Number(e.target.value) })}
+                    className="premium-input w-full text-xs pr-12 pl-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                    placeholder="30"
+                  />
+                  <span className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[10px] text-zinc-400 font-medium">mins</span>
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  Workdays / Week
+                </label>
+                <input
+                  type="number"
+                  max="7"
+                  min="1"
+                  value={shift.workDaysPerWeek}
+                  onChange={(e) => setShift({ ...shift, workDaysPerWeek: Number(e.target.value) })}
+                  className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  Contract Standard Hours/Wk
+                </label>
+                <input
+                  type="number"
+                  value={shift.standardWeeklyHours}
+                  onChange={(e) => setShift({ ...shift, standardWeeklyHours: Number(e.target.value) })}
+                  className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
+                  OT Calculation Window
+                </label>
+                <select
+                  value={periodWeeks}
+                  onChange={(e) => setPeriodWeeks(Number(e.target.value))}
+                  className="premium-input w-full text-xs px-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
+                >
+                  <option value="4">1 Month (4 weeks)</option>
+                  <option value="13">3 Months (13 weeks)</option>
+                  <option value="26">6 Months (26 weeks)</option>
+                  <option value="52">1 Year (52 weeks)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Region and Standard Tax brackets settings */}
+          <div className="space-y-4">
+            <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Taxation Jurisdictions</h4>
+            <div>
+              <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1.5">
+                Select Jurisdiction Preset
+              </label>
+              <select
+                value={regionKey}
+                onChange={(e) => handleRegionChange(e.target.value, false)}
+                className="premium-input w-full text-xs px-3 py-2 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
+              >
+                <option value="US-Fed">United States (Federal Standard)</option>
+                <option value="UK">United Kingdom (PAYE Standard)</option>
+                <option value="Canada">Canada (Federal Base)</option>
+                <option value="Custom">Customizable Settings</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Simulated Scenario Setup (Shows ONLY in simulation mode) */}
+        <AnimatePresence>
+          {simulationActive && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3 }}
+              className="bg-amber-950/5 dark:bg-slate-100 border-2 border-dashed border-amber-500/25 rounded-2xl p-5 space-y-6 overflow-hidden shadow-lg"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <div className="p-1.5 bg-amber-500 rounded-lg text-zinc-950">
+                    <ArrowRightLeft className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-display font-semibold text-zinc-950 dark:text-amber-900 text-sm">
+                      Simulation Scenario Parameters
+                    </h2>
+                    <p className="text-[11px] text-zinc-600 dark:text-zinc-600">Tweak variable metrics for comparison</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sim Salary details */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between bg-zinc-550/10 p-1 rounded-xl border border-zinc-200 dark:border-zinc-300">
+                  <button
+                    onClick={() => setSimSalary({ ...simSalary, mode: 'salaried' })}
+                    className={`flex-1 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
+                      simSalary.mode === 'salaried'
+                        ? 'bg-white dark:bg-slate-50 text-amber-550 dark:text-amber-600 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    Salaried
+                  </button>
+                  <button
+                    onClick={() => setSimSalary({ ...simSalary, mode: 'hourly' })}
+                    className={`flex-1 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
+                      simSalary.mode === 'hourly'
+                        ? 'bg-white dark:bg-slate-50 text-amber-550 dark:text-amber-600 shadow-2xs'
+                        : 'text-zinc-500 hover:text-zinc-800'
+                    }`}
+                  >
+                    Hourly Wage
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-700 mb-1">
+                      Sim Annual Salary
+                    </label>
+                    <div className="relative rounded-lg">
+                      <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-xs">$</span>
+                      <input
+                        type="number"
+                        value={simSalary.annualSalary || ''}
+                        onChange={(e) => updateSimSalary('annual', Number(e.target.value))}
+                        className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-slate-50/60 border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-700 mb-1">
+                      Sim Hourly Wage
+                    </label>
+                    <div className="relative rounded-lg">
+                      <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-xs">$</span>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={simSalary.hourlyRate || ''}
+                        onChange={(e) => updateSimSalary('hourly', Number(e.target.value))}
+                        className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-slate-50/60 border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sim Shift details */}
+              <div className="space-y-4">
+                <h4 className="text-xs font-bold text-zinc-550 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Simulated Shift Timings</h4>
+                
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Shift In (Start)</label>
+                    <input
+                      type="time"
+                      value={simShift.shiftIn}
+                      onChange={(e) => setSimShift({ ...simShift, shiftIn: e.target.value })}
+                      className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Shift Out (End)</label>
+                    <input
+                      type="time"
+                      value={simShift.shiftOut}
+                      onChange={(e) => setSimShift({ ...simShift, shiftOut: e.target.value })}
+                      className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Meal Break (mins)</label>
+                    <input
+                      type="number"
+                      value={simShift.mealBreak}
+                      onChange={(e) => setSimShift({ ...simShift, mealBreak: Number(e.target.value) })}
+                      className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Workdays/Wk</label>
+                    <input
+                      type="number"
+                      max="7"
+                      min="1"
+                      value={simShift.workDaysPerWeek}
+                      onChange={(e) => setSimShift({ ...simShift, workDaysPerWeek: Number(e.target.value) })}
+                      className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-800 mb-1.5">
+                    Simulated Jurisdiction
+                  </label>
+                  <select
+                    value={simRegionKey}
+                    onChange={(e) => handleRegionChange(e.target.value, true)}
+                    className="premium-input w-full text-xs px-3 py-2 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
+                  >
+                    <option value="US-Fed">United States (Federal Standard)</option>
+                    <option value="UK">United Kingdom (PAYE Standard)</option>
+                    <option value="Canada">Canada (Federal Base)</option>
+                    <option value="Custom">Customizable Settings</option>
+                  </select>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
     );
   };
 
@@ -432,24 +804,157 @@ export default function App() {
       <div className="absolute top-[400px] right-10 ambient-glow hidden dark:block opacity-40" style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.05) 0%, rgba(99, 102, 241, 0.03) 50%, rgba(0,0,0,0) 100%)' }} />
       <div className="absolute bottom-20 left-[20%] ambient-glow hidden dark:block opacity-40" style={{ background: 'radial-gradient(circle, rgba(245, 158, 11, 0.04) 0%, rgba(220, 38, 38, 0.02) 60%, rgba(0,0,0,0) 100%)' }} />
 
+      {/* --- LEFT SIDEBAR (Navigation Menu Drawer) --- */}
+      <AnimatePresence>
+        {isLeftSidebarOpen && (
+          <>
+            {/* Backdrop Overlay */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsLeftSidebarOpen(false)}
+              className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs cursor-pointer"
+            />
+            {/* Sidebar Slide-out Panel */}
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+              className="fixed top-0 left-0 bottom-0 w-72 sm:w-80 bg-white dark:bg-slate-50 shadow-2xl z-50 flex flex-col border-r border-zinc-200/80 dark:border-zinc-300/80 overflow-hidden"
+            >
+              {/* Header inside Left Sidebar */}
+              <div className="p-5 border-b border-zinc-150 bg-zinc-50/50 flex items-center justify-between">
+                <div className="flex items-center space-x-2.5">
+                  <div className="p-2 bg-amber-500 rounded-lg text-zinc-950 shadow-sm shadow-amber-500/10">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-display font-bold text-sm text-zinc-900">
+                      Navigation Menu
+                    </h2>
+                    <p className="text-[10px] text-zinc-500">Calculator directory & logs</p>
+                  </div>
+                </div>
+                {/* Close Button */}
+                <button
+                  onClick={() => setIsLeftSidebarOpen(false)}
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-all cursor-pointer text-xs font-bold font-mono"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Navigation Items (Modular for Future Extension) */}
+              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block px-2.5">Core App Modules</span>
+                  <button
+                    onClick={() => setIsLeftSidebarOpen(false)}
+                    className="w-full flex items-center space-x-3 px-3 py-2.5 bg-amber-50 text-amber-700 rounded-xl text-xs font-semibold text-left transition-all"
+                  >
+                    <Layers className="w-4 h-4 text-amber-600" />
+                    <span>Wage Erosion Dashboard</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsLeftSidebarOpen(false);
+                      setIsSettingsOpen(true);
+                    }}
+                    className="w-full flex items-center space-x-3 px-3 py-2.5 text-zinc-600 hover:text-zinc-900 hover:bg-zinc-50 rounded-xl text-xs font-medium text-left transition-all"
+                  >
+                    <Settings className="w-4 h-4" />
+                    <span>Global Default Setup</span>
+                  </button>
+                </div>
+
+                {/* Templates Quick Load */}
+                <div className="space-y-2">
+                  <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block px-2.5">Saved Scenarios</span>
+                  {savedTemplates.length === 0 ? (
+                    <div className="border border-dashed border-zinc-200 rounded-xl p-4 text-center">
+                      <p className="text-[11px] text-zinc-400 font-medium">No templates saved yet.</p>
+                      <p className="text-[9px] text-zinc-400 mt-0.5">Use the template form inside the right configuration panel.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1">
+                      {savedTemplates.map((t) => (
+                        <div
+                          key={t.id}
+                          onClick={() => {
+                            handleLoadTemplate(t);
+                            setIsLeftSidebarOpen(false);
+                          }}
+                          className="flex items-center justify-between p-2.5 hover:bg-zinc-50 border border-transparent hover:border-zinc-200 rounded-xl transition-all cursor-pointer text-left"
+                        >
+                          <div className="flex items-center space-x-2.5 overflow-hidden">
+                            <BookmarkCheck className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                            <div className="overflow-hidden">
+                              <p className="text-xs font-medium text-zinc-800 truncate">{t.name}</p>
+                              <p className="text-[9px] text-zinc-400">{t.createdAt}</p>
+                            </div>
+                          </div>
+                          <button
+                            onClick={(e) => handleDeleteTemplate(t.id, e)}
+                            className="p-1 text-zinc-300 hover:text-rose-500 rounded-lg hover:bg-rose-50 shrink-0 transition-all"
+                            title="Delete template"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Helpful quick guide / info links */}
+                <div className="p-4 bg-zinc-50 rounded-xl border border-zinc-200/50 space-y-2">
+                  <h4 className="text-xs font-bold text-zinc-700 flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-amber-500" />
+                    Audit Guide
+                  </h4>
+                  <p className="text-[10px] text-zinc-500 leading-relaxed">
+                    Wage erosion occurs when fixed-salary employees work more than their standard contract hours, resulting in a decline in their actual effective hourly rate. This tool audits your unpaid overtime to visualize this deficit.
+                  </p>
+                </div>
+              </div>
+
+              {/* Sidebar Footer */}
+              <div className="p-4 border-t border-zinc-150 bg-zinc-50/50">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-zinc-400 font-medium">Version 2.4.0</span>
+                  <span className="text-[10px] font-mono text-zinc-400">Stable Build</span>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
       {/* --- Top Navigation Header --- */}
-      <header className="sticky top-0 z-30 bg-white/75 dark:bg-slate-100/75 backdrop-blur-md border-b border-zinc-200/60 dark:border-zinc-300/60 px-4 py-3 sm:px-6 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="p-2.5 bg-gradient-to-tr from-amber-600 to-amber-500 rounded-none text-zinc-950 shadow-md shadow-amber-500/10">
+      <header className="sticky top-0 z-30 bg-white/85 dark:bg-slate-100/85 backdrop-blur-md border-b border-zinc-200/60 dark:border-zinc-300/60 px-4 py-3 shadow-sm">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
+          <div className="flex items-center space-x-3 overflow-hidden">
+            {/* Orange clock icon styled as a button */}
+            <button
+              onClick={() => setIsLeftSidebarOpen(!isLeftSidebarOpen)}
+              className="p-2.5 bg-gradient-to-tr from-amber-600 to-amber-500 rounded-none text-zinc-950 shadow-md shadow-amber-500/15 hover:brightness-115 active:scale-95 transition-all cursor-pointer flex items-center justify-center shrink-0"
+              title="Toggle Left Navigation Drawer"
+            >
               <Clock className="w-5 h-5 animate-pulse-ring" />
-            </div>
-            <div>
-              <h1 className="font-display font-bold text-zinc-900 dark:text-zinc-900 text-base leading-none">
+            </button>
+            <div className="min-w-0">
+              <h1 className="font-display font-bold text-zinc-900 dark:text-zinc-900 text-sm sm:text-base leading-none truncate">
                 Compensation & Shift Calculator
               </h1>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-600 mt-1">
+              <p className="text-[10px] sm:text-[11px] text-zinc-500 dark:text-zinc-600 mt-1 truncate hidden md:block">
                 Deep wage analysis, unpaid labor audit, and progressive tax scenario tracking
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             {/* Settings Config Gear Button */}
             <button
               onClick={() => setIsSettingsOpen(true)}
@@ -458,11 +963,15 @@ export default function App() {
             >
               <Settings className="w-4 h-4" />
             </button>
-            {/* Sidebar Toggle Gear Button */}
+            {/* Sidebar Toggle Button */}
             <button
               onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-              className="flex items-center justify-center p-2 rounded-none bg-white dark:bg-slate-50 border border-zinc-200 dark:border-zinc-300 text-zinc-600 dark:text-zinc-700 hover:text-zinc-950 cursor-pointer transition-all shadow-2xs hover:bg-zinc-50 hover:scale-105 active:scale-95"
-              title="Toggle Sidebar Inputs"
+              className={`flex items-center justify-center p-2 rounded-none border cursor-pointer transition-all shadow-2xs hover:bg-zinc-50 hover:scale-105 active:scale-95 ${
+                isSidebarOpen
+                  ? 'bg-amber-50 border-amber-300/50 text-amber-700'
+                  : 'bg-white dark:bg-slate-50 border-zinc-200 dark:border-zinc-300 text-zinc-600 dark:text-zinc-700 hover:text-zinc-950'
+              }`}
+              title="Toggle Right Inputs Sidebar"
             >
               <Layers className="w-4 h-4" />
             </button>
@@ -537,351 +1046,58 @@ export default function App() {
               onApplyScenario={handleLoadErosionScenario}
               onToggleSimulation={handleToggleSimulation}
               colors={chartColors}
+              isSidebarOpen={isSidebarOpen}
+              onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
             />
           </div>
 
           {/* --- RIGHT SIDEBAR: Inputs & Controls --- */}
-          {isSidebarOpen && (
+          {!isMobile && isSidebarOpen && (
             <aside className="w-80 flex-shrink-0 space-y-4">
-              {/* Base Configuration Card */}
-              <div className="premium-card rounded-2xl p-5 space-y-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <div className="p-1.5 bg-zinc-100 dark:bg-zinc-100 rounded-lg text-zinc-700 dark:text-zinc-800">
-                      <Settings className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="font-display font-semibold text-zinc-900 dark:text-zinc-900 text-sm">
-                        Baseline Scenario Setup
-                      </h2>
-                      <p className="text-xs text-zinc-500">Configure core contract salary and timings</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Salary details */}
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between bg-zinc-100 dark:bg-zinc-100 p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-300">
-                    <button
-                      onClick={() => setSalary({ ...salary, mode: 'salaried' })}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
-                        salary.mode === 'salaried'
-                          ? 'bg-white dark:bg-white text-amber-550 dark:text-amber-700 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      Salaried (Fixed)
-                    </button>
-                    <button
-                      onClick={() => setSalary({ ...salary, mode: 'hourly' })}
-                      className={`flex-1 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
-                        salary.mode === 'hourly'
-                          ? 'bg-white dark:bg-white text-amber-550 dark:text-amber-700 shadow-2xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      Hourly Wage Rate
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-700 mb-1">
-                        Annual Gross Salary
-                      </label>
-                      <div className="relative rounded-lg shadow-2xs">
-                        <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-[11px] font-medium">$</span>
-                        <input
-                          type="number"
-                          value={salary.annualSalary || ''}
-                          onChange={(e) => updateBaseSalary('annual', Number(e.target.value))}
-                          className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
-                          placeholder="41600"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-zinc-600 dark:text-zinc-700 mb-1">
-                        Hourly Salary Rate
-                      </label>
-                      <div className="relative rounded-lg shadow-2xs">
-                        <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-[11px] font-medium">$</span>
-                        <input
-                          type="number"
-                          step="0.01"
-                          value={salary.hourlyRate || ''}
-                          onChange={(e) => updateBaseSalary('hourly', Number(e.target.value))}
-                          className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
-                          placeholder="20.00"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Shift timing settings */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Shift Timings</h4>
-                  
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        Shift In ({formatTimeTo12h(shift.shiftIn)})
-                      </label>
-                      <input
-                        type="time"
-                        value={shift.shiftIn}
-                        onChange={(e) => setShift({ ...shift, shiftIn: e.target.value })}
-                        className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        Shift Out ({formatTimeTo12h(shift.shiftOut)})
-                      </label>
-                      <input
-                        type="time"
-                        value={shift.shiftOut}
-                        onChange={(e) => setShift({ ...shift, shiftOut: e.target.value })}
-                        className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        Meal Break (unpaid)
-                      </label>
-                      <div className="relative rounded-none">
-                        <input
-                          type="number"
-                          value={shift.mealBreak}
-                          onChange={(e) => setShift({ ...shift, mealBreak: Number(e.target.value) })}
-                          className="premium-input w-full text-xs pr-12 pl-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                          placeholder="30"
-                        />
-                        <span className="absolute inset-y-0 right-0 pr-2.5 flex items-center text-[10px] text-zinc-400 font-medium">mins</span>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        Workdays / Week
-                      </label>
-                      <input
-                        type="number"
-                        max="7"
-                        min="1"
-                        value={shift.workDaysPerWeek}
-                        onChange={(e) => setShift({ ...shift, workDaysPerWeek: Number(e.target.value) })}
-                        className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 pt-1">
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        Contract Standard Hours/Wk
-                      </label>
-                      <input
-                        type="number"
-                        value={shift.standardWeeklyHours}
-                        onChange={(e) => setShift({ ...shift, standardWeeklyHours: Number(e.target.value) })}
-                        className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1">
-                        OT Calculation Window
-                      </label>
-                      <select
-                        value={periodWeeks}
-                        onChange={(e) => setPeriodWeeks(Number(e.target.value))}
-                        className="premium-input w-full text-xs px-2 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-none text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
-                      >
-                        <option value="4">1 Month (4 weeks)</option>
-                        <option value="13">3 Months (13 weeks)</option>
-                        <option value="26">6 Months (26 weeks)</option>
-                        <option value="52">1 Year (52 weeks)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Region and Standard Tax brackets settings */}
-                <div className="space-y-4">
-                  <h4 className="text-xs font-bold text-zinc-400 dark:text-zinc-600 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Taxation Jurisdictions</h4>
-                  <div>
-                    <label className="block text-[11px] font-medium text-zinc-600 dark:text-zinc-700 mb-1.5">
-                      Select Jurisdiction Preset
-                    </label>
-                    <select
-                      value={regionKey}
-                      onChange={(e) => handleRegionChange(e.target.value, false)}
-                      className="premium-input w-full text-xs px-3 py-2 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
-                    >
-                      <option value="US-Fed">United States (Federal Standard)</option>
-                      <option value="UK">United Kingdom (PAYE Standard)</option>
-                      <option value="Canada">Canada (Federal Base)</option>
-                      <option value="Custom">Customizable Settings</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Simulated Scenario Setup (Shows ONLY in simulation mode) */}
-              <AnimatePresence>
-                {simulationActive && (
-                  <motion.div
-                    initial={{ opacity: 0, height: 0 }}
-                    animate={{ opacity: 1, height: 'auto' }}
-                    exit={{ opacity: 0, height: 0 }}
-                    transition={{ duration: 0.3 }}
-                    className="bg-amber-950/5 dark:bg-slate-100 border-2 border-dashed border-amber-500/25 rounded-2xl p-5 space-y-6 overflow-hidden shadow-lg"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        <div className="p-1.5 bg-amber-500 rounded-lg text-zinc-950">
-                          <ArrowRightLeft className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <h2 className="font-display font-semibold text-zinc-950 dark:text-amber-900 text-sm">
-                            Simulation Scenario Parameters
-                          </h2>
-                          <p className="text-[11px] text-zinc-600 dark:text-zinc-600">Tweak variable metrics for comparison</p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Sim Salary details */}
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between bg-zinc-550/10 p-1 rounded-xl border border-zinc-200 dark:border-zinc-300">
-                        <button
-                          onClick={() => setSimSalary({ ...simSalary, mode: 'salaried' })}
-                          className={`flex-1 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
-                            simSalary.mode === 'salaried'
-                              ? 'bg-white dark:bg-slate-50 text-amber-550 dark:text-amber-600 shadow-2xs'
-                              : 'text-zinc-500 hover:text-zinc-800'
-                          }`}
-                        >
-                          Salaried
-                        </button>
-                        <button
-                          onClick={() => setSimSalary({ ...simSalary, mode: 'hourly' })}
-                          className={`flex-1 py-1 rounded-lg text-[11px] font-semibold cursor-pointer transition-all ${
-                            simSalary.mode === 'hourly'
-                              ? 'bg-white dark:bg-slate-50 text-amber-550 dark:text-amber-600 shadow-2xs'
-                              : 'text-zinc-500 hover:text-zinc-800'
-                          }`}
-                        >
-                          Hourly Wage
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-700 mb-1">
-                            Sim Annual Salary
-                          </label>
-                          <div className="relative rounded-lg">
-                            <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-xs">$</span>
-                            <input
-                              type="number"
-                              value={simSalary.annualSalary || ''}
-                              onChange={(e) => updateSimSalary('annual', Number(e.target.value))}
-                              className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-slate-50/60 border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-700 mb-1">
-                            Sim Hourly Wage
-                          </label>
-                          <div className="relative rounded-lg">
-                            <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-zinc-400 text-xs">$</span>
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={simSalary.hourlyRate || ''}
-                              onChange={(e) => updateSimSalary('hourly', Number(e.target.value))}
-                              className="premium-input w-full text-xs pl-6 pr-2 py-1.5 bg-white dark:bg-slate-50/60 border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 focus:outline-none"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Sim Shift details */}
-                    <div className="space-y-4">
-                      <h4 className="text-xs font-bold text-zinc-550 uppercase tracking-wider border-b border-zinc-200 dark:border-zinc-200 pb-1">Simulated Shift Timings</h4>
-                      
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Shift In (Start)</label>
-                          <input
-                            type="time"
-                            value={simShift.shiftIn}
-                            onChange={(e) => setSimShift({ ...simShift, shiftIn: e.target.value })}
-                            className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Shift Out (End)</label>
-                          <input
-                            type="time"
-                            value={simShift.shiftOut}
-                            onChange={(e) => setSimShift({ ...simShift, shiftOut: e.target.value })}
-                            className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Meal Break (mins)</label>
-                          <input
-                            type="number"
-                            value={simShift.mealBreak}
-                            onChange={(e) => setSimShift({ ...simShift, mealBreak: Number(e.target.value) })}
-                            className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] text-zinc-600 dark:text-zinc-700 mb-1">Workdays/Wk</label>
-                          <input
-                            type="number"
-                            max="7"
-                            min="1"
-                            value={simShift.workDaysPerWeek}
-                            onChange={(e) => setSimShift({ ...simShift, workDaysPerWeek: Number(e.target.value) })}
-                            className="premium-input w-full text-xs px-2.5 py-1.5 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 focus:outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-semibold text-zinc-700 dark:text-zinc-800 mb-1.5">
-                          Simulated Jurisdiction
-                        </label>
-                        <select
-                          value={simRegionKey}
-                          onChange={(e) => handleRegionChange(e.target.value, true)}
-                          className="premium-input w-full text-xs px-3 py-2 bg-white dark:bg-white border border-zinc-200 dark:border-zinc-300 rounded-lg text-zinc-800 dark:text-zinc-800 cursor-pointer focus:outline-none"
-                        >
-                          <option value="US-Fed">United States (Federal Standard)</option>
-                          <option value="UK">United Kingdom (PAYE Standard)</option>
-                          <option value="Canada">Canada (Federal Base)</option>
-                          <option value="Custom">Customizable Settings</option>
-                        </select>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {renderRightSidebarContents()}
             </aside>
           )}
         </div>
+
+        {/* --- MOBILE RIGHT SIDEBAR (Drawer overlay) --- */}
+        <AnimatePresence>
+          {isMobile && isSidebarOpen && (
+            <>
+              {/* Backdrop Overlay */}
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsSidebarOpen(false)}
+                className="fixed inset-0 z-40 bg-black/45 backdrop-blur-xs cursor-pointer lg:hidden"
+              />
+              {/* Drawer slideout panel from right */}
+              <motion.div
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'spring', damping: 25, stiffness: 220 }}
+                className="fixed top-0 right-0 bottom-0 w-[85vw] sm:w-[380px] bg-white dark:bg-slate-50 shadow-2xl z-50 flex flex-col border-l border-zinc-200/80 lg:hidden overflow-hidden"
+              >
+                {/* Header inside Mobile Sidebar */}
+                <div className="p-4 border-b border-zinc-150 flex items-center justify-between bg-zinc-50/50">
+                  <span className="text-xs font-bold text-zinc-800 uppercase tracking-wider font-display">Configure Scenario</span>
+                  <button
+                    onClick={() => setIsSidebarOpen(false)}
+                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-zinc-950 text-xs font-bold rounded-none transition-all cursor-pointer"
+                  >
+                    Close & View
+                  </button>
+                </div>
+                
+                {/* Scrollable contents */}
+                <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                  {renderRightSidebarContents()}
+                </div>
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
             
             {/* Quick action: PDF Export Banner */}
             <div className="bg-gradient-to-r from-zinc-50 via-slate-50 to-zinc-100 border border-zinc-200 text-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-sm relative overflow-hidden">
@@ -895,9 +1111,10 @@ export default function App() {
               </div>
               <button
                 onClick={handleExportPDF}
-                className="bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer hover:scale-[1.02] active:scale-[0.98] shrink-0"
+                disabled={isGeneratingPDF}
+                className="bg-amber-500 hover:bg-amber-600 disabled:bg-amber-400 disabled:opacity-75 text-zinc-950 font-bold text-xs px-4 py-2.5 rounded-xl flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer hover:scale-[1.02] active:scale-[0.98] shrink-0"
               >
-                <Download className="w-3.5 h-3.5" /> Export PDF Report
+                <Download className="w-3.5 h-3.5" /> {isGeneratingPDF ? 'Generating PDF...' : 'Export PDF Report'}
               </button>
             </div>
 
@@ -980,10 +1197,11 @@ export default function App() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={handleExportPDF}
-                      className="bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                      disabled={isGeneratingPDF}
+                      className="bg-amber-500 hover:bg-amber-600 disabled:bg-amber-400 disabled:opacity-75 text-zinc-950 font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all shadow-sm hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
                       title="Export simulation scenario comparison PDF report"
                     >
-                      <Download className="w-3.5 h-3.5" /> Export Simulation Report
+                      <Download className="w-3.5 h-3.5" /> {isGeneratingPDF ? 'Generating...' : 'Export Simulation Report'}
                     </button>
                     <span className="text-[10px] bg-amber-50 text-amber-800 border border-amber-200 px-2.5 py-1 rounded-full font-bold">Simulation active</span>
                   </div>
